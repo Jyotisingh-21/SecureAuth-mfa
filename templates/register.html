@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Register &mdash; SecureAuth{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-eyebrow">Create Account</div>
+  <h1>Register</h1>
+  <p class="card-sub">Passwords are hashed with bcrypt before storage &mdash; the plain text never touches the database.</p>
+
+  <form method="POST" action="{{ url_for('register') }}" id="register-form">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autocomplete="username" required>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="new-password" required>
+
+    <div class="strength-meter">
+      <div class="strength-bar-track">
+        <div class="strength-bar-fill" id="strength-fill"></div>
+      </div>
+      <div class="strength-label" id="strength-label">Enter a password</div>
+    </div>
+
+    <ul class="issue-list" id="issue-list"></ul>
+
+    <button type="submit" class="btn-primary">Create Account</button>
+  </form>
+
+  <p class="card-footer-link">Already have an account? <a href="{{ url_for('login') }}">Log in</a></p>
+</div>
+
+<script>
+const passwordInput = document.getElementById('password');
+const fill = document.getElementById('strength-fill');
+const label = document.getElementById('strength-label');
+const issueList = document.getElementById('issue-list');
+
+const labelColors = {
+  "Very Weak": "#e5484d",
+  "Weak": "#e5794d",
+  "Moderate": "#e5c04d",
+  "Strong": "#7ec97e",
+  "Very Strong": "#4dd68a"
+};
+
+let debounceTimer;
+passwordInput.addEventListener('input', () => {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(checkStrength, 200);
+});
+
+async function checkStrength() {
+  const password = passwordInput.value;
+  if (!password) {
+    fill.style.width = "0%";
+    label.textContent = "Enter a password";
+    issueList.innerHTML = "";
+    return;
+  }
+
+  const res = await fetch("{{ url_for('check_strength') }}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ password })
+  });
+  const data = await res.json();
+
+  const pct = Math.min(100, (data.entropy / 80) * 100);
+  fill.style.width = pct + "%";
+  fill.style.background = labelColors[data.label] || "#888";
+  label.textContent = `${data.label} (${data.entropy} bits of entropy)`;
+  label.style.color = labelColors[data.label] || "#888";
+
+  issueList.innerHTML = "";
+  data.issues.forEach(issue => {
+    const li = document.createElement('li');
+    li.textContent = issue;
+    issueList.appendChild(li);
+  });
+}
+</script>
+{% endblock %}

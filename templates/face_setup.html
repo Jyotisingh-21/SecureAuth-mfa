@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Face Setup &mdash; SecureAuth{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+  <div class="card-eyebrow">Register Your Face</div>
+  <h1>Face Setup</h1>
+  <p class="card-sub">
+    We'll capture {{ samples_required }} short samples of your face to use as a second
+    login factor. Look at the camera and move your head slightly between captures
+    (different angles improve accuracy).
+  </p>
+
+  <div class="webcam-wrap">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+  </div>
+
+  <div class="capture-progress">
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width: {{ (current_count / samples_required * 100) | round(1) }}%;"></div>
+    </div>
+    <div class="progress-label" id="progress-label">{{ current_count }} / {{ samples_required }} samples</div>
+  </div>
+
+  <div id="status-message" class="status-message"></div>
+
+  <div class="button-row">
+    <button id="capture-btn" class="btn-primary">Capture Sample</button>
+    <button id="auto-btn" class="btn-secondary" type="button">Auto-Capture</button>
+  </div>
+
+  <a href="{{ url_for('login') }}" class="skip-link">Skip for now (password-only login)</a>
+</div>
+
+<div id="config" data-samples-required="{{ samples_required }}" style="display:none;"></div>
+
+<script src="{{ url_for('static', filename='webcam.js') }}"></script>
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const captureBtn = document.getElementById('capture-btn');
+const autoBtn = document.getElementById('auto-btn');
+const statusMsg = document.getElementById('status-message');
+const progressFill = document.getElementById('progress-fill');
+const progressLabel = document.getElementById('progress-label');
+
+const REQUIRED = parseInt(document.getElementById('config').dataset.samplesRequired, 10);
+let stream = null;
+let autoInterval = null;
+
+startWebcam(video).catch(err => {
+  statusMsg.textContent = err.message;
+  statusMsg.className = "status-message status-error";
+});
+
+async function captureAndSend() {
+  const dataUrl = captureFrame(video, canvas);
+  const res = await fetch("{{ url_for('face_setup_capture') }}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ image: dataUrl })
+  });
+  const data = await res.json();
+
+  statusMsg.textContent = data.message;
+  statusMsg.className = "status-message " + (data.success ? "status-ok" : "status-error");
+
+  const pct = Math.min(100, (data.count / data.required) * 100);
+  progressFill.style.width = pct + "%";
+  progressLabel.textContent = `${data.count} / ${data.required} samples`;
+
+  if (data.done) {
+    clearInterval(autoInterval);
+    statusMsg.textContent = "Enough samples collected! Training model...";
+    const finishRes = await fetch("{{ url_for('face_setup_finish') }}", { method: "POST" });
+    const finishData = await finishRes.json();
+    statusMsg.textContent = finishData.message + " Redirecting to login...";
+    setTimeout(() => { window.location.href = "{{ url_for('login') }}"; }, 1800);
+  }
+}
+
+captureBtn.addEventListener('click', captureAndSend);
+
+autoBtn.addEventListener('click', () => {
+  if (autoInterval) {
+    clearInterval(autoInterval);
+    autoInterval = null;
+    autoBtn.textContent = "Auto-Capture";
+  } else {
+    autoInterval = setInterval(captureAndSend, 700);
+    autoBtn.textContent = "Stop Auto-Capture";
+  }
+});
+</script>
+{% endblock %}

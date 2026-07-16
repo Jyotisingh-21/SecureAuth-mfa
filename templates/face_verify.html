@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Face Verify &mdash; SecureAuth{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+  <div class="card-eyebrow">Second Factor</div>
+  <h1>Face Verification</h1>
+  <p class="card-sub">
+    Password confirmed for <strong>{{ username }}</strong>. Look at the camera and
+    <strong>blink naturally</strong> when scanning starts &mdash; this proves it's really you,
+    not a photo.
+  </p>
+
+  <div class="webcam-wrap">
+    <video id="video" autoplay muted playsinline></video>
+    <canvas id="canvas" style="display:none;"></canvas>
+  </div>
+
+  <div class="capture-progress">
+    <div class="progress-track">
+      <div class="progress-fill" id="progress-fill" style="width: 0%;"></div>
+    </div>
+    <div class="progress-label" id="progress-label">Ready to scan</div>
+  </div>
+
+  <div id="status-message" class="status-message"></div>
+
+  <div class="button-row">
+    <button id="verify-btn" class="btn-primary">Start Scan</button>
+  </div>
+
+  <a href="#" id="cancel-link" class="skip-link">Cancel login</a>
+</div>
+
+<script src="{{ url_for('static', filename='webcam.js') }}"></script>
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const verifyBtn = document.getElementById('verify-btn');
+const statusMsg = document.getElementById('status-message');
+const cancelLink = document.getElementById('cancel-link');
+const progressFill = document.getElementById('progress-fill');
+const progressLabel = document.getElementById('progress-label');
+
+let attempts = 0;
+const MAX_ATTEMPTS = 5;
+
+startWebcam(video).catch(err => {
+  statusMsg.textContent = err.message;
+  statusMsg.className = "status-message status-error";
+});
+
+verifyBtn.addEventListener('click', async () => {
+  attempts++;
+  verifyBtn.disabled = true;
+  statusMsg.textContent = "Scanning... blink naturally";
+  statusMsg.className = "status-message";
+
+  const frames = await captureBurst(video, canvas, 3000, 200, (count, total) => {
+    const pct = (count / total) * 100;
+    progressFill.style.width = pct + "%";
+    progressLabel.textContent = `Capturing ${count}/${total}`;
+  });
+
+  progressLabel.textContent = "Verifying...";
+
+  const res = await fetch("{{ url_for('face_verify_check') }}", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ images: frames })
+  });
+  const data = await res.json();
+
+  const confText = data.confidence !== null && data.confidence !== undefined
+    ? ` (confidence: ${data.confidence})` : "";
+  statusMsg.textContent = data.message + confText;
+  statusMsg.className = "status-message " + (data.success ? "status-ok" : "status-error");
+
+  if (data.success) {
+    statusMsg.textContent += " Redirecting...";
+    setTimeout(() => { window.location.href = "{{ url_for('dashboard') }}"; }, 1000);
+  } else {
+    verifyBtn.disabled = false;
+    progressFill.style.width = "0%";
+    progressLabel.textContent = "Ready to scan";
+    if (attempts >= MAX_ATTEMPTS) {
+      statusMsg.textContent = "Too many failed attempts.";
+      await fetch("{{ url_for('face_verify_fail') }}", { method: "POST" });
+      setTimeout(() => { window.location.href = "{{ url_for('login') }}"; }, 1200);
+    }
+  }
+});
+
+cancelLink.addEventListener('click', async (e) => {
+  e.preventDefault();
+  await fetch("{{ url_for('face_verify_fail') }}", { method: "POST" });
+  window.location.href = "{{ url_for('login') }}";
+});
+</script>
+{% endblock %}

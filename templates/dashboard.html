@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Dashboard &mdash; SecureAuth{% endblock %}
+
+{% block content %}
+<div class="card card-wide">
+  <div class="card-eyebrow">03 / Session</div>
+  <h1>Welcome, {{ username }}</h1>
+  <p class="card-sub">This log feeds the analytics dashboard (pandas + matplotlib).</p>
+
+  <table class="log-table">
+    <thead>
+      <tr>
+        <th>Timestamp</th>
+        <th>Result</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for log in logs %}
+      <tr>
+        <td>{{ log["timestamp"] }}</td>
+        <td class="{{ 'result-success' if log['success'] else 'result-fail' }}">
+          {{ "Success" if log["success"] else "Failed" }}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="2">No login history yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <a href="{{ url_for('analytics_page') }}" class="btn-secondary">View Security Analytics</a>
+  <a href="{{ url_for('logout') }}" class="btn-secondary">Log Out</a>
+</div>
+{% endblock %}

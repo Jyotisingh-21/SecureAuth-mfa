@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Login &mdash; SecureAuth{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-eyebrow">Verify Identity</div>
+  <h1>Log In</h1>
+  <p class="card-sub">Face verification and liveness check is available</p>
+
+  <form method="POST" action="{{ url_for('login') }}">
+    <label for="username">Username</label>
+    <input type="text" id="username" name="username" autocomplete="username" required>
+
+    <label for="password">Password</label>
+    <input type="password" id="password" name="password" autocomplete="current-password" required>
+
+    <button type="submit" class="btn-primary">Log In</button>
+  </form>
+
+  <p class="card-footer-link">No account yet? <a href="{{ url_for('register') }}">Register</a></p>
+</div>
+{% endblock %}

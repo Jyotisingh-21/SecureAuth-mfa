@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+env/
+
+# App-generated data -- should NOT be committed
+users.db
+face_data/
+face_model.yml
+face_labels.json
+static/charts/
+
+# Editor/OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
